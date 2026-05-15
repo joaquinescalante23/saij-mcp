@@ -4,9 +4,18 @@ import { zodToJsonSchema } from "zod-to-json-schema";
 import { z } from "zod";
 import { searchService } from "./services/search-service.js";
 import { documentService } from "./services/document-service.js";
+import { graphService } from "./services/graph-service.js";
 import { JurisprudenciaSearchParamsSchema, LegislacionSearchParamsSchema, DoctrinaSearchParamsSchema, DictamenesSearchParamsSchema, } from "./types/saij.js";
 const GetDocumentSchema = z.object({
     guid: z.string().describe("GUID del documento (ej: '12345678-90ab-cdef-1234-567890abcdef')"),
+});
+const GetDocumentSectionSchema = z.object({
+    guid: z.string().describe("GUID del documento"),
+    article_number: z.string().optional().describe("Número de artículo específico (ej: '4')"),
+    section_title: z.string().optional().describe("Título de la sección o palabra clave para búsqueda semántica"),
+});
+const ResolveCitationSchema = z.object({
+    citation_text: z.string().describe("Texto de la cita jurídica (ej: 'Ley 24.240', 'Código Civil')"),
 });
 export class SaijMcpServer {
     server;
@@ -50,6 +59,21 @@ export class SaijMcpServer {
                         description: "Obtiene el texto completo y los metadatos de un documento específico por su GUID.",
                         inputSchema: zodToJsonSchema(GetDocumentSchema),
                     },
+                    {
+                        name: "saij_get_related_documents",
+                        description: "Obtiene documentos relacionados (normativa citada, fallos relacionados, etc.) para un documento dado.",
+                        inputSchema: zodToJsonSchema(GetDocumentSchema),
+                    },
+                    {
+                        name: "saij_get_document_section",
+                        description: "Extrae una sección o artículo específico de un documento extenso para ahorrar tokens.",
+                        inputSchema: zodToJsonSchema(GetDocumentSectionSchema),
+                    },
+                    {
+                        name: "saij_resolve_citation",
+                        description: "Resuelve una cita jurídica en texto libre y devuelve el documento o artículo correspondiente.",
+                        inputSchema: zodToJsonSchema(ResolveCitationSchema),
+                    },
                 ],
             };
         });
@@ -90,6 +114,30 @@ export class SaijMcpServer {
                         const document = await documentService.getFullDocument(guid);
                         return {
                             content: [{ type: "text", text: JSON.stringify(document, null, 2) }],
+                        };
+                    }
+                    case "saij_get_related_documents": {
+                        const { guid } = GetDocumentSchema.parse(args);
+                        const relations = await graphService.getRelatedDocuments(guid);
+                        return {
+                            content: [{ type: "text", text: JSON.stringify(relations, null, 2) }],
+                        };
+                    }
+                    case "saij_get_document_section": {
+                        const { guid, article_number, section_title } = GetDocumentSectionSchema.parse(args);
+                        const section = await documentService.getDocumentSection(guid, {
+                            articleNumber: article_number,
+                            sectionTitle: section_title,
+                        });
+                        return {
+                            content: [{ type: "text", text: JSON.stringify(section, null, 2) }],
+                        };
+                    }
+                    case "saij_resolve_citation": {
+                        const { citation_text } = ResolveCitationSchema.parse(args);
+                        const result = await searchService.resolveCitation(citation_text);
+                        return {
+                            content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
                         };
                     }
                     default:

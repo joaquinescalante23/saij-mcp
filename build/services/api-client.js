@@ -1,7 +1,8 @@
 import axios from "axios";
 import { CONFIG } from "../config.js";
+import { cacheService } from "./cache-service.js";
 /**
- * Base SAIJ API Client with rate limiting and common headers
+ * Base SAIJ API Client with rate limiting, common headers, and intelligent caching
  */
 export class ApiClient {
     client;
@@ -39,10 +40,15 @@ export class ApiClient {
         this.lastRequestTime = Date.now();
     }
     /**
-     * Generic GET request
+     * Generic GET request with intelligent caching
      */
     async get(url, config) {
+        const cacheKey = `GET:${url}:${JSON.stringify(config?.params || {})}`;
+        if (cacheService.has(cacheKey)) {
+            return cacheService.get(cacheKey);
+        }
         const response = await this.client.get(url, config);
+        cacheService.set(cacheKey, response.data);
         return response.data;
     }
     /**

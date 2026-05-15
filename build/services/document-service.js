@@ -1,6 +1,7 @@
 import { apiClient } from "./api-client.js";
 import { DocumentMetadataSchema, DocumentType, } from "../types/saij.js";
 import pdf from "pdf-parse";
+import { createWorker } from "tesseract.js";
 import { CONFIG } from "../config.js";
 /**
  * DocumentService handles fetching full document content and metadata.
@@ -52,12 +53,22 @@ export class DocumentService {
                             responseType: "arraybuffer",
                         });
                         const pdfData = await pdf(pdfBuffer);
-                        if (pdfData.text && pdfData.text.length > 100) {
+                        if (pdfData.text && pdfData.text.trim().length > 100) {
                             result.texto_completo = pdfData.text;
+                        }
+                        else {
+                            // OCR Fallback for scanned PDFs
+                            console.error(`PDF for ${guid} seems to be a scanned image. Starting OCR...`);
+                            const worker = await createWorker("spa");
+                            const { data: { text } } = await worker.recognize(pdfBuffer);
+                            await worker.terminate();
+                            if (text && text.length > 50) {
+                                result.texto_completo = `[EXTRACTED VIA OCR]\n${text}`;
+                            }
                         }
                     }
                     catch (error) {
-                        console.error(`Failed to parse PDF for ${guid}:`, error);
+                        console.error(`Failed to parse PDF or perform OCR for ${guid}:`, error);
                     }
                 }
                 break;
@@ -91,6 +102,36 @@ export class DocumentService {
                 result.texto_completo = content.texto || content.sumario || content["texto-completo"] || null;
         }
         return result;
+    }
+    /**
+     * Retrieves a specific section or article from a large document.
+     */
+    async getDocumentSection(guid, options) {
+        const metadata = await this.getDocumentMetadata(guid);
+        const response = await apiClient.get(`/view-document?guid=${guid}`);
+        const docData = JSON.parse(response.data);
+        const content = docData.document?.content || {};
+        let sectionText = null;
+        if (metadata.document_type === DocumentType.LEGISLACION) {
+            const articulos = content.articulo;
+            if (Array.isArray(articulos)) {
+                if (options.articleNumber) {
+                    const art = articulos.find((a) => String(a["numero-articulo"]) === options.articleNumber);
+                    if (art) {
+                        sectionText = `Artículo ${art["numero-articulo"]}\n${art["texto-articulo"]}`;
+                    }
+                }
+                else if (options.sectionTitle) {
+                    const matched = articulos.filter((a) => (a["texto-articulo"] || "").toLowerCase().includes(options.sectionTitle.toLowerCase()));
+                    if (matched.length > 0) {
+                        sectionText = matched
+                            .map((a) => `Artículo ${a["numero-articulo"]}\n${a["texto-articulo"]}`)
+                            .join("\n\n");
+                    }
+                }
+            }
+        }
+        return { metadata, section_text: sectionText };
     }
     /**
      * Internal parser for document metadata, matching Python logic.

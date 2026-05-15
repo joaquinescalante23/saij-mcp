@@ -1,11 +1,35 @@
 import { apiClient } from "./api-client.js";
-import { FilterBuilder } from "./filter-builder.js";
+import { FilterBuilder, PRESET_FILTERS } from "./filter-builder.js";
 import { SearchResponseSchema, } from "../types/saij.js";
+import { documentService } from "./document-service.js";
 /**
  * SearchService provides specialized methods for searching SAIJ documents.
  * It coordinates FilterBuilder and ApiClient.
  */
 export class SearchService {
+    /**
+     * Resolves a free-text legal citation (e.g., "Ley 24240", "Código Civil") to a document.
+     */
+    async resolveCitation(text) {
+        // 1. Detect Law number patterns (e.g., "Ley 24.240" or "Ley 24240")
+        const lawMatch = text.match(/ley\s*(\d+[\.\d+]*)/i);
+        if (lawMatch) {
+            const lawNumber = lawMatch[1].replace(/\./g, "");
+            const results = await this.searchLegislacion({ query: lawNumber });
+            if (results.results.length > 0) {
+                return await documentService.getFullDocument(results.results[0].uuid);
+            }
+        }
+        // 2. Detect Code patterns
+        if (text.toLowerCase().includes("codigo civil")) {
+            const results = await this.searchRaw(PRESET_FILTERS.codigos, { query: "Civil" });
+            if (results.results.length > 0) {
+                return await documentService.getFullDocument(results.results[0].uuid);
+            }
+        }
+        // 3. Fallback to general search
+        return await this.searchRaw("Total", { query: text });
+    }
     /**
      * Search jurisprudencia with specific filters.
      */

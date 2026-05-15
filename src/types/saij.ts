@@ -212,9 +212,9 @@ export type SearchResponse = z.infer<typeof SearchResponseSchema>;
 
 export const SearchParamsSchema = z.object({
   query: z.string().optional().describe("Búsqueda por texto libre (ej: 'daños y perjuicios')"),
-  offset: z.number().optional().default(0).describe("Desplazamiento para paginación"),
-  pageSize: z.number().optional().default(20).describe("Cantidad de resultados por página"),
-  view: z.enum(["colapsada", "detallada"]).optional().default("colapsada").describe("Nivel de detalle de los resultados"),
+  offset: z.number().optional().describe("Desplazamiento para paginación"),
+  pageSize: z.number().optional().describe("Cantidad de resultados por página"),
+  view: z.enum(["colapsada", "detallada"]).optional().describe("Nivel de detalle de los resultados"),
 });
 
 export type SearchParams = z.infer<typeof SearchParamsSchema>;
