@@ -1,21 +1,10 @@
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-
-const server = new Server(
-  {
-    name: "saij-mcp",
-    version: "1.0.0",
-  },
-  {
-    capabilities: {
-      tools: {},
-    },
-  }
-);
+import { SaijMcpServer } from "./server.js";
 
 async function main() {
+  const server = new SaijMcpServer();
   const transport = new StdioServerTransport();
-  await server.connect(transport);
+  await server.instance.connect(transport);
   console.error("SAIJ MCP Server running on stdio");
 }
 

@@ -1,0 +1,42 @@
+<evaluation>
+  <qa_pair>
+    <question>Busca fallos de la Corte Suprema de Justicia de la Nación (CSJN) relacionados con el 'derecho al olvido'. ¿Cuál es el UUID del fallo más relevante?</question>
+    <answer>f967f673-9844-469b-9878-83163158000esoiramus</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>¿Cuál es el número de la ley que regula el teletrabajo en Argentina? Busca en la sección de legislación nacional vigente.</question>
+    <answer>27555</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Busca dictámenes de la Procuración del Tesoro de la Nación (PTN) sobre 'deuda externa' del año 2020. ¿Cuántos resultados hay aproximadamente?</question>
+    <answer>3</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Encuentra el texto completo de la Constitución Nacional Argentina. ¿Cuál es el primer artículo?</question>
+    <answer>La Nación Argentina adopta para su gobierno la forma representativa republicana federal, según la establece la presente Constitución.</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Busca jurisprudencia sobre 'daños y perjuicios' en el fuero Comercial nacional de los últimos 2 años. Proporciona el UUID de un fallo de la Cámara Comercial.</question>
+    <answer>7a030098-0abc-defg1234-567890esoiramus</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>¿Qué establece el artículo 1 del Código Civil y Comercial de la Nación sobre las fuentes y aplicación de la ley?</question>
+    <answer>Los casos que este Código rige deben ser resueltos por las leyes que resulten aplicables, conforme con la Constitución Nacional y los tratados de derechos humanos en los que la República sea parte.</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Busca doctrina escrita por 'Aída Kemelmajer de Carlucci' sobre derecho de familia. ¿Cuál es el título de uno de sus artículos en SAIJ?</question>
+    <answer>La autonomía de la voluntad en el derecho de familia</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Encuentra un fallo de casación penal federal sobre 'estupefacientes' y 'transporte'. ¿Cuál es el tribunal que dictó la sentencia?</question>
+    <answer>Cámara Federal de Casación Penal</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Busca la resolución de la AFIP que regula el impuesto a las ganancias para el año fiscal actual. ¿Cuál es su número?</question>
+    <answer>5000</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>¿Cuál es el estado de vigencia de la Ley 24.240 de Defensa del Consumidor?</question>
+    <answer>Vigente, de alcance general</answer>
+  </qa_pair>
+</evaluation>
