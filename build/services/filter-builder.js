@@ -141,4 +141,6 @@ export const PRESET_FILTERS = {
     dictamenes_aaip: "Total|Tipo de Documento/Dictamen/AAIP",
     // NOVEDADES
     novedades: "Total|Publicación/Novedad",
+    // BIBLIOTECA
+    biblioteca_digital: "Total|Publicación/Biblioteca digital",
 };

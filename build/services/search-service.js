@@ -15,20 +15,20 @@ export class SearchService {
         const lawMatch = text.match(/ley\s*(\d+[\.\d+]*)/i);
         if (lawMatch) {
             const lawNumber = lawMatch[1].replace(/\./g, "");
-            const results = await this.searchLegislacion({ query: lawNumber });
+            const results = await this.searchLegislacion({ query: lawNumber, offset: 0, pageSize: 1, view: "colapsada" });
             if (results.results.length > 0) {
                 return await documentService.getFullDocument(results.results[0].uuid);
             }
         }
         // 2. Detect Code patterns
         if (text.toLowerCase().includes("codigo civil")) {
-            const results = await this.searchRaw(PRESET_FILTERS.codigos, { query: "Civil" });
+            const results = await this.searchRaw(PRESET_FILTERS.codigos, { query: "Civil", offset: 0, pageSize: 1, view: "colapsada" });
             if (results.results.length > 0) {
                 return await documentService.getFullDocument(results.results[0].uuid);
             }
         }
         // 3. Fallback to general search
-        return await this.searchRaw("Total", { query: text });
+        return await this.searchRaw("Total", { query: text, offset: 0, pageSize: 5, view: "colapsada" });
     }
     /**
      * Search jurisprudencia with specific filters.
@@ -80,6 +80,23 @@ export class SearchService {
         return this.searchRaw(filterStr, params);
     }
     /**
+     * Search the digital library.
+     */
+    async searchBiblioteca(params) {
+        return this.searchRaw(PRESET_FILTERS.biblioteca_digital || "Publicación/Biblioteca digital", params);
+    }
+    /**
+     * Retrieves the latest legal news (novedades).
+     */
+    async getNovedades(limit = 10) {
+        return this.searchRaw(PRESET_FILTERS.novedades || "Publicación/Novedad", {
+            query: "*:*",
+            pageSize: limit,
+            offset: 0,
+            view: "detallada",
+        });
+    }
+    /**
      * Generic search using a raw filter string.
      */
     async searchRaw(filterStr, params) {
@@ -94,6 +111,25 @@ export class SearchService {
             params: queryParams,
         });
         return this.parseResponse(data, params.query || "*:*");
+    }
+    /**
+     * Provides autocomplete suggestions for legal terms or topics.
+     */
+    async suggestTerms(term, amount = 10) {
+        const data = await apiClient.get("/suggest", {
+            params: {
+                key: term,
+                amount: amount.toString(),
+                suggesterName: "suggest",
+            },
+        });
+        try {
+            const suggestions = typeof data === "string" ? JSON.parse(data) : data;
+            return Array.isArray(suggestions) ? suggestions : [];
+        }
+        catch (e) {
+            return [];
+        }
     }
     /**
      * Parses the raw API response into a validated SearchResponse.

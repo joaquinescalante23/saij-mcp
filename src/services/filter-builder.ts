@@ -198,4 +198,7 @@ export const PRESET_FILTERS = {
 
   // NOVEDADES
   novedades: "Total|Publicación/Novedad",
+
+  // BIBLIOTECA
+  biblioteca_digital: "Total|Publicación/Biblioteca digital",
 };

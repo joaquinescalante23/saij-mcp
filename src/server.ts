@@ -13,6 +13,7 @@ import {
   LegislacionSearchParamsSchema,
   DoctrinaSearchParamsSchema,
   DictamenesSearchParamsSchema,
+  SearchParamsSchema,
 } from "./types/saij.js";
 
 const GetDocumentSchema = z.object({
@@ -27,6 +28,15 @@ const GetDocumentSectionSchema = z.object({
 
 const ResolveCitationSchema = z.object({
   citation_text: z.string().describe("Texto de la cita jurídica (ej: 'Ley 24.240', 'Código Civil')"),
+});
+
+const SuggestTermsSchema = z.object({
+  term: z.string().describe("Término o palabra clave para autocompletar"),
+  limit: z.number().optional().default(10).describe("Cantidad máxima de sugerencias"),
+});
+
+const GetNovedadesSchema = z.object({
+  limit: z.number().optional().default(10).describe("Cantidad de novedades a recuperar"),
 });
 
 export class SaijMcpServer {
@@ -73,6 +83,11 @@ export class SaijMcpServer {
             inputSchema: zodToJsonSchema(DictamenesSearchParamsSchema),
           },
           {
+            name: "saij_search_biblioteca",
+            description: "Busca en la Biblioteca Digital del SAIJ (patrimonio histórico, antecedentes, etc.).",
+            inputSchema: zodToJsonSchema(SearchParamsSchema),
+          },
+          {
             name: "saij_get_document",
             description: "Obtiene el texto completo y los metadatos de un documento específico por su GUID.",
             inputSchema: zodToJsonSchema(GetDocumentSchema),
@@ -91,6 +106,16 @@ export class SaijMcpServer {
             name: "saij_resolve_citation",
             description: "Resuelve una cita jurídica en texto libre y devuelve el documento o artículo correspondiente.",
             inputSchema: zodToJsonSchema(ResolveCitationSchema),
+          },
+          {
+            name: "saij_suggest_terms",
+            description: "Proporciona sugerencias de autocompletado para términos o temas jurídicos.",
+            inputSchema: zodToJsonSchema(SuggestTermsSchema),
+          },
+          {
+            name: "saij_get_novedades",
+            description: "Recupera las últimas novedades jurídicas publicadas en el SAIJ.",
+            inputSchema: zodToJsonSchema(GetNovedadesSchema),
           },
         ],
       };
@@ -133,6 +158,14 @@ export class SaijMcpServer {
             };
           }
 
+          case "saij_search_biblioteca": {
+            const params = SearchParamsSchema.parse(args);
+            const results = await searchService.searchBiblioteca(params);
+            return {
+              content: [{ type: "text", text: JSON.stringify(results, null, 2) }],
+            };
+          }
+
           case "saij_get_document": {
             const { guid } = GetDocumentSchema.parse(args);
             const document = await documentService.getFullDocument(guid);
@@ -165,6 +198,22 @@ export class SaijMcpServer {
             const result = await searchService.resolveCitation(citation_text);
             return {
               content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+            };
+          }
+
+          case "saij_suggest_terms": {
+            const { term, limit } = SuggestTermsSchema.parse(args);
+            const suggestions = await searchService.suggestTerms(term, limit);
+            return {
+              content: [{ type: "text", text: JSON.stringify(suggestions, null, 2) }],
+            };
+          }
+
+          case "saij_get_novedades": {
+            const { limit } = GetNovedadesSchema.parse(args);
+            const news = await searchService.getNovedades(limit);
+            return {
+              content: [{ type: "text", text: JSON.stringify(news, null, 2) }],
             };
           }
 
