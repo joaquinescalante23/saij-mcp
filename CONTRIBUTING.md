@@ -1,32 +1,32 @@
-# Contributing to SAIJ MCP
+# Contribuir a SAIJ MCP
 
-Thank you for your interest in improving the SAIJ MCP server! This project aims to provide the best possible interface between Argentine legal information and Large Language Models.
+¡Gracias por tu interés en mejorar el servidor SAIJ MCP! Este proyecto tiene como objetivo proporcionar la mejor interfaz posible entre la información jurídica argentina y los Modelos de Lenguaje de Gran Escala (LLMs).
 
-## How to Contribute
+## Cómo Contribuir
 
-1.  **Report Bugs**: Open an issue describing the bug and how to reproduce it.
-2.  **Suggest Features**: Have an idea for a new tool or filter? Open an issue!
-3.  **Submit Pull Requests**:
-    *   Fork the repository.
-    *   Create a new branch: `git checkout -b feat/my-new-feature`.
-    *   Make your changes and ensure they follow the project's coding standards.
-    *   **Add tests** for any new functionality.
-    *   Run the test suite: `npm test`.
-    *   Submit a PR with a clear description of your changes.
+1.  **Reportar Errores**: Abre un "issue" describiendo el error y cómo reproducirlo.
+2.  **Sugerir Funcionalidades**: ¿Tienes una idea para una nueva herramienta o filtro? ¡Abre un issue!
+3.  **Enviar Pull Requests**:
+    *   Haz un fork del repositorio.
+    *   Crea una nueva rama: `git checkout -b feat/mi-nueva-funcionalidad`.
+    *   Realiza tus cambios y asegúrate de que sigan los estándares de codificación del proyecto.
+    *   **Añade tests** para cualquier nueva funcionalidad.
+    *   Ejecuta la suite de pruebas: `npm test`.
+    *   Envía un PR con una descripción clara de tus cambios.
 
-## Development Setup
+## Configuración de Desarrollo
 
 1.  `npm install`
 2.  `npm run build`
 3.  `npm test`
 
-## Project Structure
+## Estructura del Proyecto
 
-- `src/services`: Core logic (API client, extraction, search).
-- `src/types`: Zod schemas and TypeScript interfaces.
-- `src/server.ts`: MCP tool registration.
-- `tests/`: Comprehensive test suite.
+- `src/services`: Lógica central (cliente API, extracción, búsqueda).
+- `src/types`: Esquemas Zod e interfaces TypeScript.
+- `src/server.ts`: Registro de herramientas MCP.
+- `tests/`: Suite de pruebas exhaustiva.
 
-## Legal Disclaimer
+## Descargo de Responsabilidad Legal
 
-This project is a reverse-engineered community tool. Use it responsibly and in accordance with SAIJ's terms of service.
+Este proyecto es una herramienta comunitaria de ingeniería inversa. Úsala de manera responsable y de acuerdo con los términos de servicio de SAIJ.
