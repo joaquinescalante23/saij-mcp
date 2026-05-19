@@ -1,32 +1,51 @@
-# Contribuir a SAIJ MCP
+# Contributing to SAIJ MCP
 
-¡Gracias por tu interés en mejorar el servidor SAIJ MCP! Este proyecto tiene como objetivo proporcionar la mejor interfaz posible entre la información jurídica argentina y los Modelos de Lenguaje de Gran Escala (LLMs).
+[Leer en espanol](CONTRIBUTING.es.md)
 
-## Cómo Contribuir
+## How to Contribute
 
-1.  **Reportar Errores**: Abre un "issue" describiendo el error y cómo reproducirlo.
-2.  **Sugerir Funcionalidades**: ¿Tienes una idea para una nueva herramienta o filtro? ¡Abre un issue!
-3.  **Enviar Pull Requests**:
-    *   Haz un fork del repositorio.
-    *   Crea una nueva rama: `git checkout -b feat/mi-nueva-funcionalidad`.
-    *   Realiza tus cambios y asegúrate de que sigan los estándares de codificación del proyecto.
-    *   **Añade tests** para cualquier nueva funcionalidad.
-    *   Ejecuta la suite de pruebas: `npm test`.
-    *   Envía un PR con una descripción clara de tus cambios.
+1. **Report bugs**: Open an issue with a description and steps to reproduce.
+2. **Suggest features**: Open an issue describing the proposed functionality and its use case.
+3. **Submit pull requests**:
+   - Fork the repository and create a feature branch: `git checkout -b feat/description`.
+   - Make changes following the project's coding standards.
+   - Add tests for new functionality.
+   - Run the test suite: `npm test`.
+   - Submit a PR with a description of the changes.
 
-## Configuración de Desarrollo
+## Development Setup
 
-1.  `npm install`
-2.  `npm run build`
-3.  `npm test`
+```bash
+npm install
+npm run build
+npm test
+```
 
-## Estructura del Proyecto
+## Project Structure
 
-- `src/services`: Lógica central (cliente API, extracción, búsqueda).
-- `src/types`: Esquemas Zod e interfaces TypeScript.
-- `src/server.ts`: Registro de herramientas MCP.
-- `tests/`: Suite de pruebas exhaustiva.
+- `src/services/` — Core logic: API client, caching, document extraction, search coordination, graph navigation, filter construction
+- `src/types/` — Zod schemas, TypeScript enums, and search parameter types
+- `src/server.ts` — MCP server with tool registry
+- `src/config.ts` — Configuration with environment variable support
+- `tests/` — Jest test suite (52 tests across 8 files)
 
-## Descargo de Responsabilidad Legal
+## Architecture
 
-Este proyecto es una herramienta comunitaria de ingeniería inversa. Úsala de manera responsable y de acuerdo con los términos de servicio de SAIJ.
+The server uses a layered architecture:
+
+```
+Server (tool registry) → Services → ApiClient (cache + retry + rate limit) → SAIJ API
+```
+
+Each service has a single responsibility. The `apiClient` handles caching transparently, so downstream services do not need to manage cache state.
+
+## Testing
+
+- Tests use Jest with ESM support (`ts-jest`).
+- Mock external dependencies with `jest.spyOn()` on singleton exports.
+- All new functionality must include tests.
+- Run `npm test` before submitting a PR.
+
+## Legal Disclaimer
+
+This project is a community-built reverse engineering tool. Use it responsibly and in accordance with SAIJ's terms of service.
