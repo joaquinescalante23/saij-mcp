@@ -12,66 +12,43 @@ export interface LegalRelationship {
  */
 export class GraphService {
   /**
+   * Extracts relationships from document metadata extra fields.
+   * Handles both array and single-item values, with configurable description extraction.
+   */
+  private extractRelationships(
+    extra: Record<string, unknown>,
+    key: string,
+    type: string,
+    descriptionFn: (item: Record<string, unknown>) => string,
+  ): LegalRelationship[] {
+    const items = extra[key];
+    if (!items) return [];
+    const list = Array.isArray(items) ? items : [items];
+    return list.map((item: Record<string, unknown>) => ({
+      type,
+      description: descriptionFn(item),
+      guid: item.uuid as string | undefined,
+      id_saij: item["id-infojus"] as string | undefined,
+    }));
+  }
+
+  /**
    * Identifies related documents from document metadata 'extra' fields.
    */
   async getRelatedDocuments(guid: string): Promise<LegalRelationship[]> {
     const metadata = await documentService.getDocumentMetadata(guid);
     const extra = metadata.extra || {};
-    const relationships: LegalRelationship[] = [];
 
-    // 1. Normativa Citada (Common in Legislacion and Jurisprudencia)
-    if (extra["normativa-citada"]) {
-      const norms = Array.isArray(extra["normativa-citada"]) ? extra["normativa-citada"] : [extra["normativa-citada"]];
-      norms.forEach((norm: any) => {
-        relationships.push({
-          type: "Normativa Citada",
-          description: typeof norm === "string" ? norm : norm.titulo || norm.nombre || "Norma sin título",
-          guid: norm.uuid,
-          id_saij: norm["id-infojus"],
-        });
-      });
-    }
-
-    // 2. Fallos Relacionados
-    if (extra["fallos-relacionados"]) {
-      const fallos = Array.isArray(extra["fallos-relacionados"]) ? extra["fallos-relacionados"] : [extra["fallos-relacionados"]];
-      fallos.forEach((fallo: any) => {
-        relationships.push({
-          type: "Fallo Relacionado",
-          description: fallo.caratula || fallo.titulo || "Fallo relacionado",
-          guid: fallo.uuid,
-          id_saij: fallo["id-infojus"],
-        });
-      });
-    }
-
-    // 3. Doctrina Relacionada
-    if (extra["doctrina-relacionada"]) {
-      const docs = Array.isArray(extra["doctrina-relacionada"]) ? extra["doctrina-relacionada"] : [extra["doctrina-relacionada"]];
-      docs.forEach((doc: any) => {
-        relationships.push({
-          type: "Doctrina Relacionada",
-          description: doc.titulo || "Artículo de doctrina",
-          guid: doc.uuid,
-          id_saij: doc["id-infojus"],
-        });
-      });
-    }
-
-    // 4. Sumarios Relacionados
-    if (extra["sumarios-relacionados"]) {
-      const sumarios = Array.isArray(extra["sumarios-relacionados"]) ? extra["sumarios-relacionados"] : [extra["sumarios-relacionados"]];
-      sumarios.forEach((s: any) => {
-        relationships.push({
-          type: "Sumario Relacionado",
-          description: s.sumario || "Resumen relacionado",
-          guid: s.uuid,
-          id_saij: s["id-infojus"],
-        });
-      });
-    }
-
-    return relationships;
+    return [
+      ...this.extractRelationships(extra, "normativa-citada", "Normativa Citada",
+        (n) => typeof n === "string" ? n : (n.titulo || n.nombre || "Norma sin título") as string),
+      ...this.extractRelationships(extra, "fallos-relacionados", "Fallo Relacionado",
+        (f) => (f.caratula || f.titulo || "Fallo relacionado") as string),
+      ...this.extractRelationships(extra, "doctrina-relacionada", "Doctrina Relacionada",
+        (d) => (d.titulo || "Artículo de doctrina") as string),
+      ...this.extractRelationships(extra, "sumarios-relacionados", "Sumario Relacionado",
+        (s) => (s.sumario || "Resumen relacionado") as string),
+    ];
   }
 }
 

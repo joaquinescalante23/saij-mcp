@@ -2,16 +2,23 @@ import axios, { AxiosInstance, AxiosRequestConfig } from "axios";
 import { CONFIG } from "../config.js";
 import { cacheService } from "./cache-service.js";
 
+interface ApiClientRequestConfig extends AxiosRequestConfig {
+  cacheTtlSeconds?: number;
+  skipCache?: boolean;
+}
+
 /**
- * Base SAIJ API Client with rate limiting, common headers, and intelligent caching
+ * Base SAIJ API Client with rate limiting, common headers, retry with exponential backoff, and intelligent caching
  */
 export class ApiClient {
   private client: AxiosInstance;
   private lastRequestTime: number = 0;
   private rateLimitDelay: number;
+  private maxRetries: number;
 
   constructor() {
     this.rateLimitDelay = 1000 / CONFIG.RATE_LIMIT;
+    this.maxRetries = CONFIG.MAX_RETRIES;
     this.client = axios.create({
       baseURL: CONFIG.BASE_URL,
       timeout: CONFIG.TIMEOUT,
@@ -47,25 +54,57 @@ export class ApiClient {
   }
 
   /**
-   * Generic GET request with intelligent caching
+   * Retry with exponential backoff for transient failures
    */
-  public async get<T>(url: string, config?: AxiosRequestConfig): Promise<T> {
-    const cacheKey = `GET:${url}:${JSON.stringify(config?.params || {})}`;
+  private async withRetry<T>(fn: () => Promise<T>): Promise<T> {
+    let lastError: Error | null = null;
     
-    if (cacheService.has(cacheKey)) {
-      return cacheService.get<T>(cacheKey)!;
+    for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
+      try {
+        return await fn();
+      } catch (error) {
+        lastError = error instanceof Error ? error : new Error(String(error));
+        
+        // Don't retry on client errors (4xx)
+        if (axios.isAxiosError(error) && error.response && error.response.status >= 400 && error.response.status < 500) {
+          throw error;
+        }
+        
+        if (attempt < this.maxRetries) {
+          const delay = Math.min(1000 * Math.pow(2, attempt), 10000);
+          await new Promise(resolve => setTimeout(resolve, delay));
+        }
+      }
+    }
+    
+    throw lastError || new Error("Request failed after retries");
+  }
+
+  /**
+   * Generic GET request with intelligent caching and optional per-call TTL
+   */
+  public async get<T>(url: string, config?: ApiClientRequestConfig): Promise<T> {
+    if (!config?.skipCache) {
+      const cacheKey = `GET:${url}:${JSON.stringify(config?.params || {})}`;
+      
+      if (cacheService.has(cacheKey)) {
+        return cacheService.get<T>(cacheKey)!;
+      }
+
+      const response = await this.withRetry(() => this.client.get<T>(url, config));
+      cacheService.set(cacheKey, response.data, config?.cacheTtlSeconds);
+      return response.data;
     }
 
-    const response = await this.client.get<T>(url, config);
-    cacheService.set(cacheKey, response.data);
+    const response = await this.withRetry(() => this.client.get<T>(url, config));
     return response.data;
   }
 
   /**
-   * Generic POST request
+   * Generic POST request with retry support
    */
-  public async post<T>(url: string, data?: any, config?: AxiosRequestConfig): Promise<T> {
-    const response = await this.client.post<T>(url, data, config);
+  public async post<T>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<T> {
+    const response = await this.withRetry(() => this.client.post<T>(url, data, config));
     return response.data;
   }
 

@@ -39,8 +39,16 @@ const GetNovedadesSchema = z.object({
   limit: z.number().optional().default(10).describe("Cantidad de novedades a recuperar"),
 });
 
+interface ToolDefinition {
+  name: string;
+  description: string;
+  inputSchema: ReturnType<typeof zodToJsonSchema>;
+  handler: (args: Record<string, unknown>) => Promise<unknown>;
+}
+
 export class SaijMcpServer {
   private server: Server;
+  private tools: Map<string, ToolDefinition>;
 
   constructor() {
     this.server = new Server(
@@ -55,178 +63,172 @@ export class SaijMcpServer {
       }
     );
 
+    this.tools = new Map();
+    this.registerTools();
     this.setupHandlers();
+  }
+
+  private registerTool(tool: ToolDefinition): void {
+    this.tools.set(tool.name, tool);
+  }
+
+  private registerTools(): void {
+    this.registerTool({
+      name: "saij_search_jurisprudencia",
+      description: "Busca fallos y sentencias de jurisprudencia en el SAIJ.",
+      inputSchema: zodToJsonSchema(JurisprudenciaSearchParamsSchema),
+      handler: async (args) => {
+        const params = JurisprudenciaSearchParamsSchema.parse(args);
+        return searchService.searchJurisprudencia(params);
+      },
+    });
+
+    this.registerTool({
+      name: "saij_search_legislacion",
+      description: "Busca leyes, decretos y otras normas legislativas en el SAIJ.",
+      inputSchema: zodToJsonSchema(LegislacionSearchParamsSchema),
+      handler: async (args) => {
+        const params = LegislacionSearchParamsSchema.parse(args);
+        return searchService.searchLegislacion(params);
+      },
+    });
+
+    this.registerTool({
+      name: "saij_search_doctrina",
+      description: "Busca artículos de doctrina jurídica en el SAIJ.",
+      inputSchema: zodToJsonSchema(DoctrinaSearchParamsSchema),
+      handler: async (args) => {
+        const params = DoctrinaSearchParamsSchema.parse(args);
+        return searchService.searchDoctrina(params);
+      },
+    });
+
+    this.registerTool({
+      name: "saij_search_dictamenes",
+      description: "Busca dictámenes de organismos públicos (PTN, MPF, etc.) en el SAIJ.",
+      inputSchema: zodToJsonSchema(DictamenesSearchParamsSchema),
+      handler: async (args) => {
+        const params = DictamenesSearchParamsSchema.parse(args);
+        return searchService.searchDictamenes(params);
+      },
+    });
+
+    this.registerTool({
+      name: "saij_search_biblioteca",
+      description: "Busca en la Biblioteca Digital del SAIJ (patrimonio histórico, antecedentes, etc.).",
+      inputSchema: zodToJsonSchema(SearchParamsSchema),
+      handler: async (args) => {
+        const params = SearchParamsSchema.parse(args);
+        return searchService.searchBiblioteca(params);
+      },
+    });
+
+    this.registerTool({
+      name: "saij_get_document",
+      description: "Obtiene el texto completo y los metadatos de un documento específico por su GUID.",
+      inputSchema: zodToJsonSchema(GetDocumentSchema),
+      handler: async (args) => {
+        const { guid } = GetDocumentSchema.parse(args);
+        return documentService.getFullDocument(guid);
+      },
+    });
+
+    this.registerTool({
+      name: "saij_get_related_documents",
+      description: "Obtiene documentos relacionados (normativa citada, fallos relacionados, etc.) para un documento dado.",
+      inputSchema: zodToJsonSchema(GetDocumentSchema),
+      handler: async (args) => {
+        const { guid } = GetDocumentSchema.parse(args);
+        return graphService.getRelatedDocuments(guid);
+      },
+    });
+
+    this.registerTool({
+      name: "saij_get_document_section",
+      description: "Extrae una sección o artículo específico de un documento extenso para ahorrar tokens.",
+      inputSchema: zodToJsonSchema(GetDocumentSectionSchema),
+      handler: async (args) => {
+        const { guid, article_number, section_title } = GetDocumentSectionSchema.parse(args);
+        return documentService.getDocumentSection(guid, {
+          articleNumber: article_number,
+          sectionTitle: section_title,
+        });
+      },
+    });
+
+    this.registerTool({
+      name: "saij_resolve_citation",
+      description: "Resuelve una cita jurídica en texto libre y devuelve el documento o artículo correspondiente.",
+      inputSchema: zodToJsonSchema(ResolveCitationSchema),
+      handler: async (args) => {
+        const { citation_text } = ResolveCitationSchema.parse(args);
+        return searchService.resolveCitation(citation_text);
+      },
+    });
+
+    this.registerTool({
+      name: "saij_suggest_terms",
+      description: "Proporciona sugerencias de autocompletado para términos o temas jurídicos.",
+      inputSchema: zodToJsonSchema(SuggestTermsSchema),
+      handler: async (args) => {
+        const { term, limit } = SuggestTermsSchema.parse(args);
+        return searchService.suggestTerms(term, limit);
+      },
+    });
+
+    this.registerTool({
+      name: "saij_get_novedades",
+      description: "Recupera las últimas novedades jurídicas publicadas en el SAIJ.",
+      inputSchema: zodToJsonSchema(GetNovedadesSchema),
+      handler: async (args) => {
+        const { limit } = GetNovedadesSchema.parse(args);
+        return searchService.getNovedades(limit);
+      },
+    });
   }
 
   private setupHandlers() {
     this.server.setRequestHandler(ListToolsRequestSchema, async () => {
       return {
-        tools: [
-          {
-            name: "saij_search_jurisprudencia",
-            description: "Busca fallos y sentencias de jurisprudencia en el SAIJ.",
-            inputSchema: zodToJsonSchema(JurisprudenciaSearchParamsSchema),
-          },
-          {
-            name: "saij_search_legislacion",
-            description: "Busca leyes, decretos y otras normas legislativas en el SAIJ.",
-            inputSchema: zodToJsonSchema(LegislacionSearchParamsSchema),
-          },
-          {
-            name: "saij_search_doctrina",
-            description: "Busca artículos de doctrina jurídica en el SAIJ.",
-            inputSchema: zodToJsonSchema(DoctrinaSearchParamsSchema),
-          },
-          {
-            name: "saij_search_dictamenes",
-            description: "Busca dictámenes de organismos públicos (PTN, MPF, etc.) en el SAIJ.",
-            inputSchema: zodToJsonSchema(DictamenesSearchParamsSchema),
-          },
-          {
-            name: "saij_search_biblioteca",
-            description: "Busca en la Biblioteca Digital del SAIJ (patrimonio histórico, antecedentes, etc.).",
-            inputSchema: zodToJsonSchema(SearchParamsSchema),
-          },
-          {
-            name: "saij_get_document",
-            description: "Obtiene el texto completo y los metadatos de un documento específico por su GUID.",
-            inputSchema: zodToJsonSchema(GetDocumentSchema),
-          },
-          {
-            name: "saij_get_related_documents",
-            description: "Obtiene documentos relacionados (normativa citada, fallos relacionados, etc.) para un documento dado.",
-            inputSchema: zodToJsonSchema(GetDocumentSchema),
-          },
-          {
-            name: "saij_get_document_section",
-            description: "Extrae una sección o artículo específico de un documento extenso para ahorrar tokens.",
-            inputSchema: zodToJsonSchema(GetDocumentSectionSchema),
-          },
-          {
-            name: "saij_resolve_citation",
-            description: "Resuelve una cita jurídica en texto libre y devuelve el documento o artículo correspondiente.",
-            inputSchema: zodToJsonSchema(ResolveCitationSchema),
-          },
-          {
-            name: "saij_suggest_terms",
-            description: "Proporciona sugerencias de autocompletado para términos o temas jurídicos.",
-            inputSchema: zodToJsonSchema(SuggestTermsSchema),
-          },
-          {
-            name: "saij_get_novedades",
-            description: "Recupera las últimas novedades jurídicas publicadas en el SAIJ.",
-            inputSchema: zodToJsonSchema(GetNovedadesSchema),
-          },
-        ],
+        tools: Array.from(this.tools.values()).map(({ name, description, inputSchema }) => ({
+          name,
+          description,
+          inputSchema,
+        })),
       };
     });
 
     this.server.setRequestHandler(CallToolRequestSchema, async (request) => {
       const { name, arguments: args } = request.params;
 
+      const tool = this.tools.get(name);
+      if (!tool) {
+        return this.toolError(`Tool not found: ${name}`);
+      }
+
       try {
-        switch (name) {
-          case "saij_search_jurisprudencia": {
-            const params = JurisprudenciaSearchParamsSchema.parse(args);
-            const results = await searchService.searchJurisprudencia(params);
-            return {
-              content: [{ type: "text", text: JSON.stringify(results, null, 2) }],
-            };
-          }
-
-          case "saij_search_legislacion": {
-            const params = LegislacionSearchParamsSchema.parse(args);
-            const results = await searchService.searchLegislacion(params);
-            return {
-              content: [{ type: "text", text: JSON.stringify(results, null, 2) }],
-            };
-          }
-
-          case "saij_search_doctrina": {
-            const params = DoctrinaSearchParamsSchema.parse(args);
-            const results = await searchService.searchDoctrina(params);
-            return {
-              content: [{ type: "text", text: JSON.stringify(results, null, 2) }],
-            };
-          }
-
-          case "saij_search_dictamenes": {
-            const params = DictamenesSearchParamsSchema.parse(args);
-            const results = await searchService.searchDictamenes(params);
-            return {
-              content: [{ type: "text", text: JSON.stringify(results, null, 2) }],
-            };
-          }
-
-          case "saij_search_biblioteca": {
-            const params = SearchParamsSchema.parse(args);
-            const results = await searchService.searchBiblioteca(params);
-            return {
-              content: [{ type: "text", text: JSON.stringify(results, null, 2) }],
-            };
-          }
-
-          case "saij_get_document": {
-            const { guid } = GetDocumentSchema.parse(args);
-            const document = await documentService.getFullDocument(guid);
-            return {
-              content: [{ type: "text", text: JSON.stringify(document, null, 2) }],
-            };
-          }
-
-          case "saij_get_related_documents": {
-            const { guid } = GetDocumentSchema.parse(args);
-            const relations = await graphService.getRelatedDocuments(guid);
-            return {
-              content: [{ type: "text", text: JSON.stringify(relations, null, 2) }],
-            };
-          }
-
-          case "saij_get_document_section": {
-            const { guid, article_number, section_title } = GetDocumentSectionSchema.parse(args);
-            const section = await documentService.getDocumentSection(guid, {
-              articleNumber: article_number,
-              sectionTitle: section_title,
-            });
-            return {
-              content: [{ type: "text", text: JSON.stringify(section, null, 2) }],
-            };
-          }
-
-          case "saij_resolve_citation": {
-            const { citation_text } = ResolveCitationSchema.parse(args);
-            const result = await searchService.resolveCitation(citation_text);
-            return {
-              content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
-            };
-          }
-
-          case "saij_suggest_terms": {
-            const { term, limit } = SuggestTermsSchema.parse(args);
-            const suggestions = await searchService.suggestTerms(term, limit);
-            return {
-              content: [{ type: "text", text: JSON.stringify(suggestions, null, 2) }],
-            };
-          }
-
-          case "saij_get_novedades": {
-            const { limit } = GetNovedadesSchema.parse(args);
-            const news = await searchService.getNovedades(limit);
-            return {
-              content: [{ type: "text", text: JSON.stringify(news, null, 2) }],
-            };
-          }
-
-          default:
-            throw new Error(`Tool not found: ${name}`);
-        }
+        const result = await tool.handler(args || {});
+        return this.toolResponse(result);
       } catch (error) {
         if (error instanceof z.ZodError) {
-          throw new Error(`Invalid arguments for ${name}: ${error.errors.map(e => e.message).join(", ")}`);
+          return this.toolError(`Invalid arguments for ${name}: ${error.errors.map(e => e.message).join(", ")}`);
         }
-        throw error;
+        return this.toolError(error instanceof Error ? error.message : String(error));
       }
     });
+  }
+
+  private toolResponse(data: unknown) {
+    return {
+      content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }],
+    };
+  }
+
+  private toolError(message: string) {
+    return {
+      content: [{ type: "text" as const, text: message }],
+      isError: true,
+    };
   }
 
   public get instance(): Server {

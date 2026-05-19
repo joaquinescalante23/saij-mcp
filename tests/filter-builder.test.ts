@@ -45,7 +45,7 @@ describe("FilterBuilder", () => {
       fechaDesde: "2020-01-01",
       fechaHasta: "2023-12-31"
     });
-    expect(filter).toContain("Fecha/2020-01-01[20,1]");
+    expect(filter).toContain("Fecha/[2020-01-01,2023-12-31][20,1]");
     // Note: The logic in Python uses a specific range format in the pipe string
   });
 });

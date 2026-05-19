@@ -8,6 +8,7 @@ import {
   DoctrinaSearchParams,
   DictamenesSearchParams,
   SearchParams,
+  Document,
 } from "../types/saij.js";
 import { documentService } from "./document-service.js";
 
@@ -19,14 +20,14 @@ export class SearchService {
   /**
    * Resolves a free-text legal citation (e.g., "Ley 24240", "Código Civil") to a document.
    */
-  async resolveCitation(text: string): Promise<any> {
+  async resolveCitation(text: string): Promise<Document | SearchResponse> {
     // 1. Detect Law number patterns (e.g., "Ley 24.240" or "Ley 24240")
     const lawMatch = text.match(/ley\s*(\d+[\.\d+]*)/i);
     if (lawMatch) {
       const lawNumber = lawMatch[1].replace(/\./g, "");
       const results = await this.searchLegislacion({ query: lawNumber, offset: 0, pageSize: 1, view: "colapsada" });
       if (results.results.length > 0) {
-        return await documentService.getFullDocument(results.results[0].uuid);
+        return documentService.getFullDocument(results.results[0].uuid);
       }
     }
 
@@ -34,12 +35,12 @@ export class SearchService {
     if (text.toLowerCase().includes("codigo civil")) {
       const results = await this.searchRaw(PRESET_FILTERS.codigos, { query: "Civil", offset: 0, pageSize: 1, view: "colapsada" });
       if (results.results.length > 0) {
-        return await documentService.getFullDocument(results.results[0].uuid);
+        return documentService.getFullDocument(results.results[0].uuid);
       }
     }
 
     // 3. Fallback to general search
-    return await this.searchRaw("Total", { query: text, offset: 0, pageSize: 5, view: "colapsada" });
+    return this.searchRaw("Total", { query: text, offset: 0, pageSize: 5, view: "colapsada" });
   }
 
   /**
@@ -108,6 +109,7 @@ export class SearchService {
 
   /**
    * Retrieves the latest legal news (novedades).
+   * Uses a short cache TTL (60 seconds) since news is dynamic content.
    */
   async getNovedades(limit: number = 10): Promise<SearchResponse> {
     return this.searchRaw(PRESET_FILTERS.novedades || "Publicación/Novedad", {
@@ -115,13 +117,13 @@ export class SearchService {
       pageSize: limit,
       offset: 0,
       view: "detallada",
-    });
+    }, { cacheTtlSeconds: 60 });
   }
 
   /**
    * Generic search using a raw filter string.
    */
-  async searchRaw(filterStr: string, params: SearchParams): Promise<SearchResponse> {
+  async searchRaw(filterStr: string, params: SearchParams, options?: { cacheTtlSeconds?: number }): Promise<SearchResponse> {
     const queryParams = {
       o: (params.offset || 0).toString(),
       p: (params.pageSize || 20).toString(),
@@ -132,6 +134,7 @@ export class SearchService {
 
     const data = await apiClient.get<any>("/busqueda", {
       params: queryParams,
+      cacheTtlSeconds: options?.cacheTtlSeconds,
     });
 
     return this.parseResponse(data, params.query || "*:*");
