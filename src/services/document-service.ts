@@ -9,112 +9,142 @@ import pdf from "pdf-parse";
 import { createWorker } from "tesseract.js";
 import { CONFIG } from "../config.js";
 
+interface RawDocumentData {
+  document?: {
+    content?: Record<string, unknown>;
+  };
+}
+
 /**
  * DocumentService handles fetching full document content and metadata.
  * It implements specialized extraction logic for different document types.
  */
 export class DocumentService {
   /**
-   * Fetches document metadata by GUID.
+   * Fetches and parses the raw document data from the API.
    */
-  async getDocumentMetadata(guid: string): Promise<DocumentMetadata> {
-    const response = await apiClient.get<any>(`/view-document?guid=${guid}`);
+  private async fetchRawDocument(guid: string): Promise<RawDocumentData> {
+    const responseData = await apiClient.get<string>(`/view-document?guid=${guid}`);
     
-    if (!response || !response.data) {
+    if (!responseData) {
       throw new Error(`Document not found: ${guid}`);
     }
 
-    try {
-      const docData = JSON.parse(response.data);
-      const doc = docData.document || {};
-      const content = doc.content || {};
+    return JSON.parse(responseData);
+  }
 
-      return this.parseMetadata(content, guid);
-    } catch (error) {
-      throw new Error(`Failed to parse document metadata for ${guid}: ${error instanceof Error ? error.message : String(error)}`);
-    }
+  /**
+   * Fetches document metadata by GUID.
+   */
+  async getDocumentMetadata(guid: string): Promise<DocumentMetadata> {
+    const docData = await this.fetchRawDocument(guid);
+    const content = docData.document?.content || {};
+
+    return this.parseMetadata(content, guid);
   }
 
   /**
    * Fetches full document content including text extraction from various sources.
+   * Single API call — reuses data for both metadata and content extraction.
    */
   async getFullDocument(guid: string): Promise<Document> {
-    const metadata = await this.getDocumentMetadata(guid);
+    const docData = await this.fetchRawDocument(guid);
+    const content = docData.document?.content || {};
+
+    const metadata = this.parseMetadata(content, guid);
     const result: Document = {
       metadata,
       texto_completo: null,
     };
 
-    // Get raw data for full content access
-    const response = await apiClient.get<any>(`/view-document?guid=${guid}`);
-    const docData = JSON.parse(response.data);
-    const content = docData.document?.content || {};
-
     switch (metadata.document_type) {
       case DocumentType.JURISPRUDENCIA:
-        // Try to get text from API JSON first
-        let texto = content.texto;
-        if (texto && texto.length > 100) {
-          result.texto_completo = texto;
-        } else if (metadata.pdf_url) {
-          // Fallback to PDF parsing
-          try {
-            const pdfBuffer = await apiClient.get<Buffer>(metadata.pdf_url.replace(CONFIG.BASE_URL, ""), {
-              responseType: "arraybuffer",
-            });
-            const pdfData = await pdf(pdfBuffer);
-            
-            if (pdfData.text && pdfData.text.trim().length > 100) {
-              result.texto_completo = pdfData.text;
-            } else {
-              // OCR Fallback for scanned PDFs
-              console.error(`PDF for ${guid} seems to be a scanned image. Starting OCR...`);
-              const worker = await createWorker("spa");
-              const { data: { text } } = await worker.recognize(pdfBuffer);
-              await worker.terminate();
-              
-              if (text && text.length > 50) {
-                result.texto_completo = `[EXTRACTED VIA OCR]\n${text}`;
-              }
-            }
-          } catch (error) {
-            console.error(`Failed to parse PDF or perform OCR for ${guid}:`, error);
-          }
-        }
+        await this.extractJurisprudenciaText(content, metadata, result);
         break;
 
       case DocumentType.LEGISLACION:
-        // Concatenate articles from extra.articulo
-        const articulos = content.articulo;
-        if (Array.isArray(articulos)) {
-          result.texto_completo = articulos
-            .map((art: any) => {
-              const num = art["numero-articulo"] || "";
-              const text = art["texto-articulo"] || "";
-              return `Artículo ${num}\n${text}`;
-            })
-            .join("\n\n");
-        } else if (articulos && typeof articulos === "object") {
-          const num = articulos["numero-articulo"] || "";
-          const text = articulos["texto-articulo"] || "";
-          result.texto_completo = `Artículo ${num}\n${text}`;
-        }
+        this.extractLegislacionText(content, result);
         break;
 
       case DocumentType.SUMARIO:
-        // Clean [[p]] tags from texto field
-        let sumarioTexto = content.texto || content.sumario;
-        if (sumarioTexto) {
-          result.texto_completo = sumarioTexto.replace(/\[\[p\]\]/g, "\n");
-        }
+        this.extractSumarioText(content, result);
         break;
 
       default:
-        // Default to any available text field
-        result.texto_completo = content.texto || content.sumario || content["texto-completo"] || null;
+        result.texto_completo = (content.texto || content.sumario || content["texto-completo"]) as string | null;
     }
 
     return result;
+  }
+
+  /**
+   * Extracts text for jurisprudencia documents with PDF/OCR fallback.
+   */
+  private async extractJurisprudenciaText(
+    content: Record<string, unknown>,
+    metadata: DocumentMetadata,
+    result: Document,
+  ): Promise<void> {
+    const texto = content.texto as string | undefined;
+    if (texto && texto.length > CONFIG.OCR_MIN_TEXT_LENGTH) {
+      result.texto_completo = texto;
+      return;
+    }
+
+    if (!metadata.pdf_url) return;
+
+    try {
+      const pdfBuffer = await apiClient.get<Buffer>(metadata.pdf_url.replace(CONFIG.BASE_URL, ""), {
+        responseType: "arraybuffer",
+      });
+      const pdfData = await pdf(pdfBuffer);
+      
+      if (pdfData.text && pdfData.text.trim().length > CONFIG.OCR_MIN_TEXT_LENGTH) {
+        result.texto_completo = pdfData.text;
+      } else {
+        // OCR Fallback for scanned PDFs
+        console.error(`PDF for ${metadata.uuid} seems to be a scanned image. Starting OCR...`);
+        const worker = await createWorker("spa");
+        const { data: { text } } = await worker.recognize(pdfBuffer);
+        await worker.terminate();
+        
+        if (text && text.length > CONFIG.OCR_MIN_RESULT_LENGTH) {
+          result.texto_completo = `[EXTRACTED VIA OCR]\n${text}`;
+        }
+      }
+    } catch (error) {
+      console.error(`Failed to parse PDF or perform OCR for ${metadata.uuid}:`, error);
+    }
+  }
+
+  /**
+   * Extracts text for legislation documents by concatenating articles.
+   */
+  private extractLegislacionText(content: Record<string, unknown>, result: Document): void {
+    const articulos = content.articulo;
+    if (Array.isArray(articulos)) {
+      result.texto_completo = articulos
+        .map((art: Record<string, unknown>) => {
+          const num = art["numero-articulo"] || "";
+          const text = art["texto-articulo"] || "";
+          return `Artículo ${num}\n${text}`;
+        })
+        .join("\n\n");
+    } else if (articulos && typeof articulos === "object") {
+      const num = (articulos as Record<string, unknown>)["numero-articulo"] || "";
+      const text = (articulos as Record<string, unknown>)["texto-articulo"] || "";
+      result.texto_completo = `Artículo ${num}\n${text}`;
+    }
+  }
+
+  /**
+   * Extracts text for sumario documents, cleaning [[p]] tags.
+   */
+  private extractSumarioText(content: Record<string, unknown>, result: Document): void {
+    const sumarioTexto = (content.texto || content.sumario) as string | undefined;
+    if (sumarioTexto) {
+      result.texto_completo = sumarioTexto.replace(/\[\[p\]\]/g, "\n");
+    }
   }
 
   /**
@@ -124,11 +154,9 @@ export class DocumentService {
     guid: string,
     options: { articleNumber?: string; sectionTitle?: string }
   ): Promise<{ metadata: DocumentMetadata; section_text: string | null }> {
-    const metadata = await this.getDocumentMetadata(guid);
-    
-    const response = await apiClient.get<any>(`/view-document?guid=${guid}`);
-    const docData = JSON.parse(response.data);
+    const docData = await this.fetchRawDocument(guid);
     const content = docData.document?.content || {};
+    const metadata = this.parseMetadata(content, guid);
 
     let sectionText: string | null = null;
 
@@ -137,18 +165,18 @@ export class DocumentService {
       if (Array.isArray(articulos)) {
         if (options.articleNumber) {
           const art = articulos.find(
-            (a: any) => String(a["numero-articulo"]) === options.articleNumber
+            (a: Record<string, unknown>) => String(a["numero-articulo"]) === options.articleNumber
           );
           if (art) {
             sectionText = `Artículo ${art["numero-articulo"]}\n${art["texto-articulo"]}`;
           }
         } else if (options.sectionTitle) {
-          const matched = articulos.filter((a: any) => 
-            (a["texto-articulo"] || "").toLowerCase().includes(options.sectionTitle!.toLowerCase())
+          const matched = articulos.filter((a: Record<string, unknown>) => 
+            ((a["texto-articulo"] || "") as string).toLowerCase().includes(options.sectionTitle!.toLowerCase())
           );
           if (matched.length > 0) {
             sectionText = matched
-              .map((a: any) => `Artículo ${a["numero-articulo"]}\n${a["texto-articulo"]}`)
+              .map((a: Record<string, unknown>) => `Artículo ${a["numero-articulo"]}\n${a["texto-articulo"]}`)
               .join("\n\n");
           }
         }

@@ -1,13 +1,14 @@
 import NodeCache from "node-cache";
+import { CONFIG } from "../config.js";
 
 /**
  * Intelligent Caching Service for SAIJ API responses.
- * Default TTL: 24 hours (86400 seconds)
+ * Default TTL: 24 hours (86400 seconds) or from SAIJ_CACHE_TTL env var.
  */
 export class CacheService {
   private cache: NodeCache;
 
-  constructor(ttlSeconds: number = 86400) {
+  constructor(ttlSeconds: number = CONFIG.CACHE_TTL_SECONDS) {
     this.cache = new NodeCache({
       stdTTL: ttlSeconds,
       checkperiod: ttlSeconds * 0.2,
@@ -19,7 +20,10 @@ export class CacheService {
     return this.cache.get<T>(key);
   }
 
-  public set<T>(key: string, value: T): boolean {
+  public set<T>(key: string, value: T, ttlSeconds?: number): boolean {
+    if (ttlSeconds !== undefined) {
+      return this.cache.set(key, value, ttlSeconds);
+    }
     return this.cache.set(key, value);
   }
 
@@ -29,6 +33,10 @@ export class CacheService {
 
   public flush(): void {
     this.cache.flushAll();
+  }
+
+  public del(key: string): boolean {
+    return this.cache.del(key) > 0;
   }
 }
 

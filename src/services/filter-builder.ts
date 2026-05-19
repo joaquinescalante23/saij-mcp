@@ -48,9 +48,9 @@ export class FilterBuilder {
 
     if (options.fechaDesde || options.fechaHasta) {
       const fechaDesde = options.fechaDesde || "*";
-      // We use the same pattern as Python: Fecha/fecha_desde[20,1]
-      // Note: the Python code only used fecha_parts[0] which is fecha_desde
-      filters.push(`Fecha/${fechaDesde}[20,1]`);
+      const fechaHasta = options.fechaHasta || "*";
+      // Date range filter: Fecha/[desde,hasta][20,1]
+      filters.push(`Fecha/[${fechaDesde},${fechaHasta}][20,1]`);
     }
 
     return filters.join("|");
@@ -114,7 +114,8 @@ export class FilterBuilder {
 
     if (options.fechaDesde || options.fechaHasta) {
       const fechaDesde = options.fechaDesde || "*";
-      filters.push(`Fecha/${fechaDesde}[20,1]`);
+      const fechaHasta = options.fechaHasta || "*";
+      filters.push(`Fecha/[${fechaDesde},${fechaHasta}][20,1]`);
     }
 
     return filters.join("|");
