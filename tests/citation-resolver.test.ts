@@ -31,7 +31,7 @@ describe("SearchService - resolveCitation", () => {
       params: expect.objectContaining({ r: "24240" })
     }));
     
-    expect(result.metadata.id_saij).toBe("LNS0004240");
+    expect((result as any).metadata.id_saij).toBe("LNS0004240");
   });
 
   test("should fallback to raw search for complex text", async () => {
